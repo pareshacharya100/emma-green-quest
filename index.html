@@ -143,6 +143,7 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
       <span class="hearts" id="hearts"></span>
       <span class="chip"><img id="vegIcon" alt="Veggies"><b id="vegN">0</b></span>
       <span class="chip"><span class="lbl">Score</span><b id="scoreN">0</b></span>
+      <span class="chip" id="trainChip" hidden><span class="lbl" id="trainLbl">Departs in</span><b id="trainN">0:20</b></span>
     </div>
     <div class="hud-l">
       <span class="temp" title="Global warming. Keep it under +2.0°C; the white line is the 1.5°C Paris target."><span class="lbl">Warming</span><span class="bar"><i id="tempFill"></i><s></s></span><b id="tempN">+1.20°C</b></span>
@@ -191,6 +192,7 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
       <div><span class="lbl">Warming</span><b id="cTemp">+1.2°C</b></div>
       <div><span class="lbl">Cool bonus</span><b id="cBonus">0</b></div>
     </div>
+    <p id="cTrip" hidden></p>
     <div class="row"><button class="btn" id="nextBtn">Next level</button></div>
   </div>
 
@@ -340,7 +342,7 @@ function startMusic() {
   if (!AC || musicTimer) return;
   nextNote = AC.currentTime + .05; step = 0;
   musicTimer = setInterval(() => {
-    const spb = (lvIndex === 2 ? 0.2 : 0.23);
+    const spb = (lvIndex === LEVELS.length - 1 ? 0.2 : 0.23);
     while (nextNote < AC.currentTime + .15) {
       const when = nextNote - AC.currentTime;
       const m = MEL[step % 32];
@@ -363,6 +365,7 @@ const THEMES = [
   { kind:'garden', sky:['#7fcaf5','#dff6df'], sun:'#fff3a8', grass:'#5cbf4a', grassL:'#8fe36a', dirt:'#7a4b2a', dirtD:'#5e3920', stone:'#a19c92', stoneD:'#746f66', hill1:'#a6dc9c', hill2:'#71c271', cloud:'#ffffff' },
   { kind:'city',   sky:['#c29a74','#ecd6a8'], sun:'#ffcf7a', grass:'#8f9a46', grassL:'#b2b85d', dirt:'#6e5540', dirtD:'#54402f', stone:'#8f877d', stoneD:'#655d55', b1:'#a08a78', b2:'#6f625a', cloud:'#d9c3a3' },
   { kind:'hq',     sky:['#463f4d','#8b6e64'], sun:'#e88a5a', grass:'#6a725c', grassL:'#8a917a', dirt:'#4f4846', dirtD:'#3a3433', stone:'#7d7783', stoneD:'#57525e', b1:'#5a5260', b2:'#3a3541', cloud:'#7d6f76' },
+  { kind:'rail', sky:['#8fd0f2','#e4f5dc'], sun:'#fff3a8', grass:'#e0c94a', grassL:'#f3e48a', dirt:'#a39d92', dirtD:'#8a847a', stone:'#9c8f80', stoneD:'#76695c', hill1:'#a6dc9c', hill2:'#7cc47a', cloud:'#ffffff' },
 ];
 function makeTiles(th) {
   const mk = fn => { const c = document.createElement('canvas'); c.width = c.height = T; const g = c.getContext('2d'); fn(g); return c; };
@@ -384,7 +387,7 @@ function makeTiles(th) {
 
 /* ============ Levels ============ */
 function build(meta, fn) {
-  const lv = { ...meta, g:[], items:{}, bumps:{}, vegs:[], foes:[], pick:[], hz:[], cps:[], goal:null, dog:null, arenaX:0, temp:1.2, clean:0, flowers:0, vegGot:0, trees:[] };
+  const lv = { ...meta, g:[], items:{}, bumps:{}, vegs:[], foes:[], pick:[], hz:[], cps:[], goal:null, dog:null, cars:[], boarded:false, depart:20, travel:0, speed:0, arenaX:0, temp:1.2, clean:0, flowers:0, vegGot:0, trees:[] };
   for (let y = 0; y < ROWS; y++) lv.g.push(new Uint8Array(meta.w));
   const B = {
     gnd(a, b) { for (let x = a; x <= b; x++) for (let y = 12; y < ROWS; y++) lv.g[y][x] = 1; },
@@ -399,6 +402,7 @@ function build(meta, fn) {
     cp(x) { lv.cps.push({ x, hit:false }); },
     goal(x, hidden) { lv.goal = { x:x * T, y:12 * T - 44, w:32, h:44, hidden:!!hidden }; },
     arena(x) { lv.arenaX = x; },
+    car(a, b, loco) { for (let x = a; x <= b; x++) for (let y = 9; y < 12; y++) lv.g[y][x] = 6; lv.cars.push({ a, b, loco:!!loco }); },
     dog(x) { lv.dog = { x:x * T + 3, y:12 * T - 9, w:10, h:9, vx:0, vy:0, st:'caged', face:-1, t:0, cx:x * T - 2 }; },
   };
   fn(B);
@@ -408,7 +412,7 @@ function spawnFoe(k, x, row) {
   const S = { smog:[14,12], exec:[12,16], bag:[14,12], robot:[12,15], drone:[14,8], baron:[30,40], omni:[36,40] };
   const [w, h] = S[k];
   const fly = k === 'bag' || k === 'drone';
-  const o = { k, w, h, x:x * T + (T - w) / 2, y:fly ? row * T : 12 * T - h, vx:0, vy:0, dir:-1, t:0, active:false, dead:false };
+  const o = { k, w, h, x:x * T + (T - w) / 2, y:fly ? row * T : (row ?? 12) * T - h, vx:0, vy:0, dir:-1, t:0, active:false, dead:false };
   if (fly) { o.baseY = o.y; o.x0 = o.x; o.t = Math.floor(hash(x) * 100); }
   if (k === 'robot') o.sh = 90;
   if (k === 'baron' || k === 'omni') {
@@ -430,6 +434,18 @@ const LEVELS = [
     B.gnd(109,155); B.leaf(113,9,3); B.veg(113,8,3); B.leaf(118,6,3); B.veg(118,5,3); B.leaf(123,9,3); B.veg(123,8,3);
     B.foe('exec',129); B.foe('smog',134); B.foe('bag',138,7); B.crate(142,8);
     B.goal(148);
+  }),
+  () => build({ name:'The Green Line', tag:'The 9:15 electric train leaves in 20 seconds. Catch it and leave the traffic jam behind.', w:176, theme:3, rate:0.0035, train:true }, B => {
+    B.gnd(0,15); B.veg(5,11,3); B.crate(8,8); B.foe('smog',12);
+    B.car(17,30); B.cp(18); B.veg(20,8,4); B.foe('smog',26,9);
+    B.car(33,46); B.crate(37,6); B.stone(42,8); B.foe('drone',44,6);
+    B.car(49,62); B.veg(50,8,3); B.foe('exec',55,9); B.leaf(58,6,3); B.veg(58,5,3);
+    B.car(65,78); B.cp(66); B.crate(70,6,'seed'); B.foe('smog',74,9); B.foe('bag',76,5);
+    B.car(81,94); B.stone(84,8); B.stone(84,7); B.veg(87,8,4); B.foe('robot',91,9);
+    B.car(97,110); B.foe('drone',100,6); B.veg(102,8,3); B.crate(104,6,'heart'); B.foe('drone',107,5);
+    B.car(113,126); B.foe('smog',116,9); B.leaf(118,6,3); B.veg(118,5,3); B.foe('exec',122,9);
+    B.car(129,142,true); B.veg(131,8,5);
+    B.gnd(145,175); B.veg(150,11,3); B.goal(165);
   }),
   () => build({ name:'Smog City', tag:'Somebody left every chimney on, and the robots are out. The Carbon Baron runs this town.', w:200, theme:1, rate:0.0055 }, B => {
     B.gnd(0,40); B.crate(8,8,'seed'); B.veg(10,11,3); B.foe('smog',16); B.foe('exec',22);
@@ -463,7 +479,7 @@ const LEVELS = [
 /* ============ State ============ */
 let state = 'title', lvIndex = 0, lv = null, tiles = null, P = null;
 let seeds = [], balls = [], parts = [], pops = [], flowers = [];
-let cam = 0, t = 0, score = 0, levelStartScore = 0, totalVeg = 0, totalFlo = 0, introTimer = 0;
+let cam = 0, camBG = 0, t = 0, score = 0, levelStartScore = 0, totalVeg = 0, totalFlo = 0, introTimer = 0;
 const key = { left:0, right:0, jump:0, fire:0 }, pressed = {};
 
 function loadLevel(i) {
@@ -480,7 +496,7 @@ function solidAt(tx, ty) {
   if (tx < 0 || tx >= lv.w) return true;
   if (ty < 0 || ty >= ROWS) return false;
   const v = lv.g[ty][tx];
-  return v >= 1 && v <= 4;
+  return (v >= 1 && v <= 4) || v === 6;
 }
 const isPlat = (tx, ty) => tx >= 0 && tx < lv.w && ty >= 0 && ty < ROWS && lv.g[ty][tx] === 5;
 function moveBody(b) {
@@ -742,6 +758,29 @@ function updateSeeds() {
   }
   seeds = seeds.filter(s => s.life > 0 && s.y < ROWS * T + 20);
 }
+function tripKm() {
+  const a = lv.cars[0].a * T, b = (lv.cars[lv.cars.length - 1].b + 1) * T;
+  return Math.round(clamp((P.x - a) / (b - a), 0, 1) * 120);
+}
+function board() {
+  lv.boarded = true; score += 300; lv.temp = Math.max(1.0, lv.temp - 0.05);
+  popup(P.x + 5, P.y - 6, 'All aboard! +300');
+  tone(mf(81), .4, 'square', .05); tone(mf(77), .4, 'square', .05, 0, .02); tone(mf(81), .3, 'square', .05, 0, .5);
+}
+function updateTrain() {
+  if (!lv.boarded) {
+    if (state === 'play') {
+      lv.depart -= 1 / 60;
+      if (P.onGround && P.y + P.h <= 9 * T + 1 && P.x + P.w > lv.cars[0].a * T) board();
+      else if (lv.depart <= 0) { lv.depart = 0; gameOver('train'); }
+    }
+  } else {
+    const loco = lv.cars[lv.cars.length - 1];
+    lv.speed = P.x > loco.a * T ? Math.max(0, lv.speed - 0.04) : Math.min(5, lv.speed + 0.04);
+  }
+  lv.travel += lv.speed;
+  if (state === 'play' && P.y + P.h > 12 * T + 6) fell();
+}
 function freeDog() {
   const d = lv.dog; if (!d) return;
   d.st = 'free'; d.vy = -5;
@@ -807,9 +846,10 @@ function beginLevel(i) {
 function gameOver(reason) {
   if (state !== 'play') return;
   state = 'over'; sfx('lose'); setPad(false);
-  $('overTitle').textContent = reason === 'heat' ? 'The planet hit +2.0°C' : 'Out of hearts';
+  $('overTitle').textContent = reason === 'heat' ? 'The planet hit +2.0°C' : reason === 'train' ? 'Missed the train' : 'Out of hearts';
   $('overText').textContent = reason === 'heat'
     ? 'Warming rises while you play. Grab veggies and turn polluters into flowers to cool things down.'
+    : reason === 'train' ? 'The 9:15 waits for no one. Jump onto a carriage roof before the clock hits zero.'
     : 'The planet still needs you. Stomp from above, and watch out for oil spills.';
   setTimeout(() => { show('scrOver'); $('retryBtn').focus(); }, 500);
 }
@@ -822,11 +862,13 @@ function levelClear() {
   addParts(lv.goal.x + 16, lv.goal.y + 10, 30, ['#ff8fb8', '#ffd35c', '#9fe36a', '#8fd3ff'], 2.5, 2);
   if (lvIndex === LEVELS.length - 1) { setTimeout(showWin, 1100); return; }
   $('clearNum').textContent = `Level ${lvIndex + 1} cleared`;
-  $('clearTitle').textContent = ['The garden is breathing again', 'The Baron is a tree now'][lvIndex] || 'Cleared';
+  $('clearTitle').textContent = ['The garden is breathing again', 'Train caught. Traffic beaten.', 'The Baron is a tree now'][lvIndex] || 'Cleared';
   $('cVeg').textContent = lv.vegGot;
   $('cFlo').textContent = lv.flowers;
   $('cTemp').textContent = '+' + lv.temp.toFixed(2) + '°C';
   $('cBonus').textContent = '+' + bonus;
+  $('cTrip').hidden = !lv.train;
+  if (lv.train) $('cTrip').textContent = 'Emma rode 120 km on an electric train instead of driving. That saved about 16 kg of CO₂ and 8 litres of petrol (typical car vs electric train, per passenger).';
   setTimeout(() => { show('scrClear'); $('nextBtn').focus(); }, 900);
 }
 function showWin() {
@@ -863,6 +905,7 @@ function update() {
     P.vx *= 0.8; P.vy = Math.min(P.vy + 0.6, 7); moveBody(P); updateDog();
   }
   if (lv) {
+    if (lv.train) updateTrain();
     if (state === 'title') cam = (Math.sin(t * 0.002) * 0.5 + 0.5) * (lv.w * T - W);
     else cam += (clamp(P.x - W * 0.38, 0, lv.w * T - W) - cam) * 0.15;
     for (const k in lv.bumps) if (--lv.bumps[k] <= 0) delete lv.bumps[k];
@@ -883,13 +926,13 @@ const mix = (a, b, f) => { const A = hexToRgb(a), B = hexToRgb(b); return `rgb($
 
 function hills(par, base, amp, color, seed = 0) {
   ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
-  for (let x = 0; x <= W; x += 4) { const wx = x + cam * par + seed; ctx.lineTo(x, base + Math.sin(wx * 0.012) * amp + Math.sin(wx * 0.031 + 1) * amp * 0.4); }
+  for (let x = 0; x <= W; x += 4) { const wx = x + camBG * par + seed; ctx.lineTo(x, base + Math.sin(wx * 0.012) * amp + Math.sin(wx * 0.031 + 1) * amp * 0.4); }
   ctx.lineTo(W, H); ctx.fill();
 }
 const hillY = (wx, base, amp) => base + Math.sin(wx * 0.012) * amp + Math.sin(wx * 0.031 + 1) * amp * 0.4;
 function turbines(par, base, amp, alpha = 1) {
   ctx.globalAlpha = alpha;
-  const sp = 150, off = cam * par, i0 = Math.floor(off / sp) - 1;
+  const sp = 150, off = camBG * par, i0 = Math.floor(off / sp) - 1;
   for (let i = i0; i < i0 + 5; i++) {
     const wx = i * sp + 60, sx = wx - off, gy = hillY(wx, base, amp);
     ctx.fillStyle = '#f4f7f2'; ctx.fillRect(sx - 1, gy - 46, 2, 46);
@@ -908,7 +951,7 @@ function smoke(sx, sy, k, dark) {
   }
 }
 function skyline(par, sp, minH, varH, color, seed, win, stacks) {
-  const off = cam * par, i0 = Math.floor(off / sp) - 1;
+  const off = camBG * par, i0 = Math.floor(off / sp) - 1;
   for (let i = i0; i < i0 + Math.ceil(W / sp) + 3; i++) {
     const h = minH + hash(i + seed) * varH, sx = i * sp - off, top = 12 * T - h + 8;
     ctx.fillStyle = color; ctx.fillRect(sx, top, sp - 6, h);
@@ -918,7 +961,7 @@ function skyline(par, sp, minH, varH, color, seed, win, stacks) {
 }
 function factories(par, color, alpha) {
   ctx.globalAlpha = alpha;
-  const sp = 110, off = cam * par, i0 = Math.floor(off / sp) - 1;
+  const sp = 110, off = camBG * par, i0 = Math.floor(off / sp) - 1;
   for (let i = i0; i < i0 + 6; i++) {
     const sx = i * sp - off, base = 12 * T + 4;
     ctx.fillStyle = color; ctx.fillRect(sx, base - 44, 78, 44);
@@ -930,7 +973,31 @@ function factories(par, color, alpha) {
   }
   ctx.globalAlpha = 1;
 }
+function drawHighway() {
+  ctx.fillStyle = '#5b5d63'; ctx.fillRect(0, 178, W, 12);
+  ctx.fillStyle = '#e8e2c8'; const lo = (camBG * 0.6) % 20; for (let x = -lo; x < W; x += 20) ctx.fillRect(x, 183, 8, 1);
+  const sp = 26, off = camBG * 0.6 - t * 0.15, i0 = Math.floor(off / sp) - 1;
+  for (let i = i0; i < i0 + Math.ceil(W / sp) + 2; i++) {
+    const sx = i * sp - off;
+    ctx.fillStyle = ['#c94a3a', '#3a6fc9', '#e0b03a', '#7a7f88', '#8a4ab0'][Math.floor(hash(i) * 5)];
+    ctx.fillRect(sx, 180, 14, 5); ctx.fillRect(sx + 3, 177, 8, 3);
+    ctx.fillStyle = '#bfe3f2'; ctx.fillRect(sx + 4, 178, 6, 2);
+    ctx.fillStyle = '#1b1d22'; ctx.fillRect(sx + 2, 185, 3, 2); ctx.fillRect(sx + 9, 185, 3, 2);
+    const ph = (t * 0.5 + i * 13) % 30;
+    ctx.fillStyle = `rgba(90,85,90,${0.45 * (1 - ph / 30)})`; circ(sx - 2 - ph * 0.3, 183 - ph * 0.3, 1.5 + ph * 0.08);
+  }
+}
+function drawRailway() {
+  const po = camBG % 96;
+  ctx.fillStyle = '#5a6270';
+  for (let x = -po; x < W + 96; x += 96) { ctx.fillRect(x, 112, 2, 84); ctx.fillRect(x, 114, 14, 2); }
+  ctx.fillStyle = '#2a2e36'; ctx.fillRect(0, 122, W, 1);
+  ctx.fillStyle = '#7a7268'; ctx.fillRect(0, 196, W, 28);
+  const so = camBG % 12; ctx.fillStyle = '#5a4632'; for (let x = -so; x < W; x += 12) ctx.fillRect(x, 199, 7, 3);
+  ctx.fillStyle = '#b8bcc4'; ctx.fillRect(0, 197, W, 2);
+}
 function drawBG() {
+  camBG = cam + lv.travel;
   const th = THEMES[lv.theme], c = lv.clean;
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, c ? mix(th.sky[0], '#7fcaf5', c) : th.sky[0]);
@@ -938,11 +1005,14 @@ function drawBG() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = c ? mix(th.sun, '#fff3a8', c) : th.sun; circ(W - 70, 44, 16);
   // clouds
-  const cOff = cam * 0.12 + t * 0.08, sp = 140, i0 = Math.floor(cOff / sp) - 1;
+  const cOff = camBG * 0.12 + t * 0.08, sp = 140, i0 = Math.floor(cOff / sp) - 1;
   ctx.fillStyle = c ? mix(th.cloud, '#ffffff', c) : th.cloud;
   for (let i = i0; i < i0 + 5; i++) { const x = i * sp - cOff, y = 22 + hash(i) * 40; circ(x, y, 9); circ(x + 11, y - 4, 11); circ(x + 23, y, 9); ctx.fillRect(x, y, 23, 9); }
   if (th.kind === 'garden') {
     hills(0.18, 150, 14, th.hill1); turbines(0.3, 168, 12); hills(0.32, 168, 12, th.hill2, 900);
+  } else if (th.kind === 'rail') {
+    hills(0.15, 140, 14, th.hill1); turbines(0.25, 158, 12); hills(0.3, 165, 10, th.hill2, 900);
+    drawHighway(); drawRailway();
   } else if (th.kind === 'city') {
     skyline(0.18, 30, 50, 70, th.b1, 1, false, 'light');
     skyline(0.35, 40, 30, 60, th.b2, 7, true, 'light');
@@ -964,7 +1034,66 @@ function drawTiles() {
     else if (v === 3) { ctx.drawImage(tiles.crate, px, py); if (Math.floor(t / 30) % 4 === 0) { ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(px + 1, py + 1, 14, 2); } }
     else if (v === 4) ctx.drawImage(tiles.used, px, py);
     else if (v === 5) ctx.drawImage(tiles.leaf, px, py);
+    else if (v === 6) drawTrainTile(x, y, px, py);
   }
+}
+function drawTrainTile(x, y, px, py) {
+  const L = lv.g[y][x - 1] !== 6, R = lv.g[y][x + 1] !== 6, end = L || R;
+  if (y === 9) {
+    ctx.fillStyle = '#efe6cf'; ctx.fillRect(px, py + 4, T, 12);
+    ctx.fillStyle = '#2f6b4f'; ctx.fillRect(px + (L ? 1 : 0), py, T - (L ? 1 : 0) - (R ? 1 : 0), 5);
+    ctx.fillStyle = '#5aa77c'; ctx.fillRect(px + (L ? 2 : 0), py, T - (L ? 2 : 0) - (R ? 2 : 0), 1);
+    if (!end) { ctx.fillStyle = '#7fb7d6'; ctx.fillRect(px + 2, py + 8, 12, 8); ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(px + 3, py + 9, 3, 1); }
+  } else if (y === 10) {
+    ctx.fillStyle = '#efe6cf'; ctx.fillRect(px, py, T, T);
+    if (!end) {
+      ctx.fillStyle = '#7fb7d6'; ctx.fillRect(px + 2, py, 12, 8);
+      if (hash(x) > 0.45) { ctx.fillStyle = '#3a3a4a'; circ(px + 8, py + 4, 2.5); ctx.fillRect(px + 5, py + 6, 6, 2); }
+    } else { ctx.fillStyle = '#c9bfa5'; ctx.fillRect(px + 4, py - 6, 8, 22); ctx.fillStyle = '#7fb7d6'; ctx.fillRect(px + 6, py - 4, 4, 6); }
+  } else {
+    ctx.fillStyle = '#2f8f6a'; ctx.fillRect(px, py, T, T);
+    ctx.fillStyle = '#f2c94c'; ctx.fillRect(px, py + 2, T, 2);
+    ctx.fillStyle = '#1f3a2e'; ctx.fillRect(px, py + 13, T, 3);
+  }
+}
+function drawTrainExtras() {
+  const ang = lv.travel * 0.25;
+  ctx.font = '600 7px "Pixelify Sans", monospace'; ctx.textAlign = 'center';
+  lv.cars.forEach((c, i) => {
+    const a = c.a * T, b = (c.b + 1) * T, nx = lv.cars[i + 1];
+    if (nx) { ctx.fillStyle = '#2a2e36'; ctx.fillRect(b, 11 * T + 8, nx.a * T - b, 2); }
+    [a + 12, a + 24, b - 24, b - 12].forEach(wx => {
+      ctx.fillStyle = '#26262b'; circ(wx, 12 * T + 2, 4.5);
+      ctx.fillStyle = '#8d96a3'; ctx.fillRect(wx + Math.cos(ang) * 3 - 0.5, 12 * T + 1.5 + Math.sin(ang) * 3, 1.5, 1.5);
+      ctx.fillStyle = '#55555c'; circ(wx, 12 * T + 2, 1.5);
+    });
+    ctx.fillStyle = '#fbf3e0'; ctx.fillText(c.loco ? 'GREEN LINE ELECTRIC' : 'GREEN LINE', (a + b) / 2, 11 * T + 12);
+    if (c.loco) {
+      ctx.fillStyle = '#1e3a4a'; ctx.fillRect(b - 12, 9 * T + 6, 10, 12);
+      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(b - 11, 9 * T + 7, 2, 4);
+      ctx.fillStyle = '#fff3a8'; ctx.fillRect(b - 4, 11 * T + 6, 3, 3);
+      const cx = (a + b) / 2;
+      ctx.strokeStyle = '#3a404b'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx - 8, 9 * T); ctx.lineTo(cx + 2, 9 * T - 11); ctx.lineTo(cx - 4, 9 * T - 21); ctx.stroke();
+      ctx.fillStyle = '#3a404b'; ctx.fillRect(cx - 11, 9 * T - 23, 14, 2);
+      if (lv.speed > 1 && t % 20 < 2) { ctx.fillStyle = '#bfe8ff'; ctx.fillRect(cx - 6, 9 * T - 26, 2, 2); }
+    }
+  });
+}
+function drawStations() {
+  ctx.font = '600 7px "Pixelify Sans", monospace'; ctx.textAlign = 'center';
+  const sign = (x, w, txt) => {
+    ctx.fillStyle = '#5a6270'; ctx.fillRect(x + 4, 12 * T - 34, 2, 34); ctx.fillRect(x + w - 6, 12 * T - 34, 2, 34);
+    ctx.fillStyle = '#2f6b4f'; ctx.fillRect(x, 12 * T - 44, w, 12);
+    ctx.fillStyle = '#fbf3e0'; ctx.fillText(txt, x + w / 2, 12 * T - 35);
+  };
+  sign(2 * T, 58, 'GREENFIELD');
+  sign(150 * T, 66, 'GREEN VALLEY');
+  const bx = 9 * T + 4;
+  ctx.fillStyle = '#5a6270'; ctx.fillRect(bx + 28, 12 * T - 28, 2, 28);
+  ctx.fillStyle = '#1b1d22'; ctx.fillRect(bx, 12 * T - 46, 58, 18);
+  ctx.fillStyle = '#ffb347'; ctx.fillText('9:15 GREEN LINE', bx + 29, 12 * T - 39);
+  ctx.fillText(lv.boarded ? 'DEPARTED' : 'LEAVES IN ' + Math.ceil(lv.depart) + 's', bx + 29, 12 * T - 31);
 }
 function drawOil(h) {
   ctx.fillStyle = '#121016'; ctx.fillRect(h.x, h.y - 1, h.w, 4);
@@ -996,7 +1125,7 @@ function drawGoal(gl) {
   ctx.fillStyle = '#5cbf4a'; for (let i = 0; i < 4; i++) ctx.fillRect(x + 6 + i * 6, y - 4, 2, 4);
 }
 function drawCheckpoint(c) {
-  const x = c.x * T + 6, y = 12 * T;
+  const x = c.x * T + 6, y = groundBelow(c.x * T + 6, 0) ?? 12 * T;
   ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x, y - 20, 2, 20);
   ctx.fillStyle = c.hit ? '#5cbf4a' : '#9b9b8a';
   ctx.beginPath(); ctx.moveTo(x + 2, y - 20); ctx.lineTo(x + 12, y - 17); ctx.lineTo(x + 2, y - 13); ctx.fill();
@@ -1131,6 +1260,7 @@ function render() {
   ctx.save(); ctx.translate(-Math.round(cam), 0);
   lv.trees.forEach(drawTree);
   drawTiles();
+  if (lv.train) { drawTrainExtras(); drawStations(); }
   lv.hz.forEach(drawOil);
   lv.cps.forEach(drawCheckpoint);
   if (lv.goal) drawGoal(lv.goal);
@@ -1174,11 +1304,17 @@ $('dedication').textContent = 'A little adventure made with love for ' + CONFIG.
 let hudCache = '';
 function updateHud() {
   if (!P || !lv) return;
-  const s = [P.hp, totalVeg, score, lv.temp.toFixed(2)].join('|');
+  const tr = lv.train ? (lv.boarded ? 'b' + tripKm() : 'd' + Math.ceil(lv.depart)) : '';
+  const s = [P.hp, totalVeg, score, lv.temp.toFixed(2), tr].join('|');
   if (s === hudCache) return; hudCache = s;
   heartImgs.forEach((im, i) => im.classList.toggle('off', i >= P.hp));
   $('vegN').textContent = totalVeg;
   $('scoreN').textContent = score;
+  $('trainChip').hidden = !lv.train;
+  if (lv.train) {
+    $('trainLbl').textContent = lv.boarded ? 'Green Line' : 'Departs in';
+    $('trainN').textContent = lv.boarded ? tripKm() + ' / 120 km' : '0:' + String(Math.ceil(lv.depart)).padStart(2, '0');
+  }
   $('tempN').textContent = '+' + lv.temp.toFixed(2) + '°C';
   const f = clamp(lv.temp - 1, 0, 1);
   $('tempFill').style.width = (f * 100) + '%';
