@@ -143,6 +143,7 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
       <span class="hearts" id="hearts"></span>
       <span class="chip"><img id="vegIcon" alt="Veggies"><b id="vegN">0</b></span>
       <span class="chip"><span class="lbl">Score</span><b id="scoreN">0</b></span>
+      <span class="chip" id="seedChip" hidden><img id="seedIcon" alt=""><span class="lbl">Seeds ready</span></span>
       <span class="chip" id="trainChip" hidden><span class="lbl" id="trainLbl">Departs in</span><b id="trainN">0:20</b></span>
     </div>
     <div class="hud-l">
@@ -472,7 +473,7 @@ const LEVELS = [
     B.crate(124,8); B.stone(125,8); B.crate(126,8,'seed'); B.stone(127,8); B.crate(128,8,'heart');
     B.foe('bag',132,6); B.foe('robot',137);
     B.gnd(145,199); B.stairs(147,4,true); B.veg(150,7);
-    B.foe('smog',153); B.foe('exec',156); B.cp(159); B.veg(160,11,3); B.crate(161,8,'heart');
+    B.foe('smog',153); B.foe('exec',156); B.cp(159); B.veg(160,11,3); B.crate(161,8,'heart'); B.crate(163,8,'seed');
     B.arena(164); B.foe('baron',182); B.goal(193,true);
   }),
   () => build({ name:'The Data Center', tag:'OMNI, a runaway AI, is boiling the planet to power itself. And it has locked a stray pup called Boo Boo in a cage.', w:204, theme:2, rate:0.006 }, B => {
@@ -642,6 +643,7 @@ function updatePlayer() {
   moveBody(p);
   if (p.hitCeil) bump(p.hitCeil.tx, p.hitCeil.ty);
   if (p.cool > 0) p.cool--;
+  if (pressed.fire && !p.power && t - (p.hintT || -999) > 90) { p.hintT = t; popup(p.x + 5, p.y - 6, 'Find a sunflower first!'); }
   if (pressed.fire && p.power && p.cool <= 0 && seeds.length < 3) {
     seeds.push({ x:p.x + (p.face > 0 ? p.w : -4), y:p.y + 5, w:5, h:5, vx:p.face * 3.6 + p.vx * .3, vy:-1.5, life:100 });
     p.cool = 14; sfx('throw');
@@ -1414,17 +1416,19 @@ $('pDog').alt = CONFIG.dogName;
 $('pCaption').textContent = CONFIG.herName + ' & ' + CONFIG.dogName;
 $('ruleFlower').src = FLOWER_ICON.toDataURL();
 $('ruleSeed').src = SUNF.toDataURL();
+$('seedIcon').src = SUNF.toDataURL();
 $('dedication').textContent = 'A little adventure made with love for ' + CONFIG.herName;
 let hudCache = '';
 function updateHud() {
   if (!P || !lv) return;
   $('tempChip').hidden = !!lv.relax;
   const tr = lv.train ? (lv.boarded ? 'b' + tripKm() : 'd' + Math.ceil(lv.depart)) : '';
-  const s = [P.hp, totalVeg, score, lv.temp.toFixed(2), tr].join('|');
+  const s = [P.hp, totalVeg, score, lv.temp.toFixed(2), tr, P.power].join('|');
   if (s === hudCache) return; hudCache = s;
   heartImgs.forEach((im, i) => im.classList.toggle('off', i >= P.hp));
   $('vegN').textContent = totalVeg;
   $('scoreN').textContent = score;
+  $('seedChip').hidden = !P.power;
   $('trainChip').hidden = !lv.train;
   if (lv.train) {
     $('trainLbl').textContent = lv.boarded ? 'Green Line' : 'Departs in';
