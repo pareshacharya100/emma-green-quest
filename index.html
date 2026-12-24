@@ -131,10 +131,39 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
   font-family:var(--display);font-size:clamp(14px,3cqw,26px);touch-action:none;
 }
 .pad button.on{background:rgba(255,211,92,.45)}
-@media (pointer:coarse){ .pad.live{display:flex} .keys{display:none} }
+@media (pointer:coarse){
+  .pad.live{display:flex} .keys{display:none}
+  body{padding-block:max(6px, env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-bottom, 0px))}
+  .stage{width:min(100%, calc((100dvh - 12px) * 400 / 224))}
+}
+/* Small screens (phones): compact menus so the main button stays visible */
+@container (max-width: 640px){
+  .screen{gap:1.2cqw;padding:2cqw 4cqw;font-size:11px}
+  .screen h1{font-size:9cqw}
+  .screen h2{font-size:6cqw}
+  .rules{display:none}
+  .vegs{font-size:10px;gap:.3em .8em}
+  .btn{font-size:14px;padding:.45em 1.1em}
+  .letter{padding:.8em 1em;gap:.4em}
+}
+.rotate{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  padding:24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
+  background:var(--bg);color:var(--ink);text-align:center;font-family:var(--display)}
+.rotate .phone{width:46px;height:78px;border:4px solid var(--leaf);border-radius:8px;animation:tilt 2.4s ease-in-out infinite}
+.rotate p{margin:0;font-size:20px;max-width:22ch;line-height:1.3}
+.rotate small{font-family:var(--body);color:var(--muted);font-size:14px;max-width:30ch}
+@keyframes tilt{0%,25%{transform:rotate(0)}50%,75%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){ .rotate .phone{animation:none;transform:rotate(-90deg)} }
+@media (pointer:coarse) and (orientation:portrait){ html:not(.anyway) .rotate{display:flex} }
 @media (prefers-reduced-motion:reduce){ .btn{transition:none} }
 </style>
 
+<div class="rotate" id="rotate">
+  <div class="phone" aria-hidden="true"></div>
+  <p>Turn your phone sideways to play</p>
+  <small>Emma's Green Quest is made for landscape. If your screen won't rotate, check the rotation lock.</small>
+  <button class="btn ghost" id="anywayBtn">Play anyway</button>
+</div>
 <div class="stage" id="stage">
   <canvas id="game" width="400" height="224" aria-label="Greenheart game screen"></canvas>
 
@@ -1462,6 +1491,7 @@ document.querySelectorAll('.pad button').forEach(b => {
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
 $('startBtn').onclick = startGame;
+$('anywayBtn').onclick = () => document.documentElement.classList.add('anyway');
 $('resumeBtn').onclick = togglePause;
 $('retryBtn').onclick = retry;
 $('nextBtn').onclick = nextLevel;
