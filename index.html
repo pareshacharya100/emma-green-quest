@@ -199,7 +199,8 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
   <div class="screen" id="scrWin" hidden>
     <span class="eyebrow">The planet is cooling</span>
     <h2 id="winTitle">Emma saved the planet</h2>
-    <div class="portrait"><img id="pEmma" alt="Emma"><img id="pDog" class="dog" alt="The rescued pup"></div>
+    <div class="portrait"><img id="pEmma" alt="Emma"><img id="pDog" class="dog" alt=""></div>
+    <p class="eyebrow" id="pCaption"></p>
     <div class="stats">
       <div><span class="lbl">Score</span><b id="wScore">0</b></div>
       <div><span class="lbl">Veggies</span><b id="wVeg">0</b></div>
@@ -227,6 +228,7 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
 /* ============ Personalise here ============ */
 const CONFIG = {
   herName: "Emma",
+  dogName: "Boo Boo",
   letter: [
     "Emma, you did it. The smog is gone, the robots are scrap, OMNI is switched off, and the gardens are growing again.",
     "And you didn't leave anyone behind. Of course you didn't. That's exactly who you are.",
@@ -474,7 +476,7 @@ const LEVELS = [
     B.foe('smog',153); B.foe('exec',156); B.cp(159); B.veg(160,11,3); B.crate(161,8,'heart');
     B.arena(164); B.foe('baron',182); B.goal(193,true);
   }),
-  () => build({ name:'The Data Center', tag:'OMNI, a runaway AI, is boiling the planet to power itself. And it has locked a stray pup in a cage.', w:204, theme:2, rate:0.006 }, B => {
+  () => build({ name:'The Data Center', tag:'OMNI, a runaway AI, is boiling the planet to power itself. And it has locked a stray pup called Boo Boo in a cage.', w:204, theme:2, rate:0.006 }, B => {
     B.gnd(0,30); B.crate(7,8,'seed'); B.crate(9,8,'heart'); B.veg(12,11,3);
     B.foe('robot',15); B.foe('exec',19); B.foe('smog',24); B.foe('drone',27,7);
     B.gnd(34,70); B.oil(38,41); B.stone(44,9,6); B.veg(44,8,6); B.foe('smog',47); B.foe('robot',53); B.foe('exec',56); B.foe('robot',59);
@@ -817,7 +819,7 @@ function updateTrain() {
 function freeDog() {
   const d = lv.dog; if (!d) return;
   d.st = 'free'; d.vy = -5;
-  popup(d.x + 5, d.y - 14, 'Emma rescued a pup!');
+  popup(d.x + 5, d.y - 14, 'Emma rescued ' + CONFIG.dogName + '!');
   addParts(d.x + 5, d.y, 16, ['#ff8fb8', '#ef4a5a', '#ffd35c'], 1.6, 1.5);
   [72, 76, 79, 84].forEach((m, i) => tone(mf(m), .12, 'triangle', .14, 0, 0.6 + i * .08));
 }
@@ -1409,6 +1411,8 @@ $('vegIcon').src = VEG[0].img.toDataURL();
 VEG.forEach(v => { const li = document.createElement('li'); const im = new Image(); im.src = v.img.toDataURL(); im.alt = ''; li.append(im, v.name + ' ' + v.pts); $('vegList').appendChild(li); });
 $('pEmma').src = HERO.stand.toDataURL();
 $('pDog').src = DOG_A.toDataURL();
+$('pDog').alt = CONFIG.dogName;
+$('pCaption').textContent = CONFIG.herName + ' & ' + CONFIG.dogName;
 $('ruleFlower').src = FLOWER_ICON.toDataURL();
 $('ruleSeed').src = SUNF.toDataURL();
 $('dedication').textContent = 'A little adventure made with love for ' + CONFIG.herName;

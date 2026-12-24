@@ -4,7 +4,7 @@ A little pixel-art platformer made with love for Emma.
 
 **Play it here: https://pareshacharya100.github.io/emma-green-quest/**
 
-Emma runs through four levels collecting veggies, turning polluters and killer robots into flowers, catching an electric train instead of driving, and keeping global warming under +2.0°C. At the end she switches off OMNI, a runaway AI, and rescues a stray pup.
+Emma runs through four levels collecting veggies, turning polluters and killer robots into flowers, catching an electric train instead of driving, and keeping global warming under +2.0°C. At the end she switches off OMNI, a runaway AI, and rescues a stray pup called Boo Boo.
 
 ## How to play
 
@@ -32,7 +32,7 @@ Emma runs through four levels collecting veggies, turning polluters and killer r
 1. **The Morning Garden**: smog clouds, oil executives and plastic bags.
 2. **The Green Line**: catch the 9:15 electric train before it leaves, then ride the carriage roofs past a traffic jam. Arriving shows what the trip saved: about 16 kg of CO₂ and 8 litres of petrol versus driving 120 km.
 3. **Smog City**: oil spills, killer robots, and the Carbon Baron at the end.
-4. **The Data Center**: drones, robots, and OMNI, the runaway AI. There's a pup in a cage.
+4. **The Data Center**: drones, robots, and OMNI, the runaway AI. Boo Boo the pup is locked in a cage beside it.
 
 ### Bonus trip: A Day in France
 
@@ -57,6 +57,7 @@ Near the top of the `<script>` in `index.html` there is a `CONFIG` block:
 ```js
 const CONFIG = {
   herName: "Emma",
+  dogName: "Boo Boo",
   letter: [ /* paragraphs shown on the final screen */ ],
   signOff: "With all my love",
 };
