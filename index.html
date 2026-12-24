@@ -49,7 +49,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 .hud{
   position:absolute;left:0;right:0;top:0;
   display:flex;align-items:center;justify-content:space-between;gap:1.4cqw;
-  padding:1.2cqw 1.6cqw;font-family:var(--display);
+  padding:1.2cqw max(1.6cqw, env(safe-area-inset-right, 0px)) 1.2cqw max(1.6cqw, env(safe-area-inset-left, 0px));font-family:var(--display);
   font-size:clamp(10px,2.1cqw,22px);line-height:1;
   pointer-events:none;
 }
@@ -126,8 +126,8 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
   padding:0 calc(2cqw + env(safe-area-inset-right,0px)) calc(2cqw + env(safe-area-inset-bottom,0px)) calc(2cqw + env(safe-area-inset-left,0px));pointer-events:none}
 .pad .grp{display:flex;gap:2cqw}
 .pad button{
-  pointer-events:auto;width:clamp(48px,11cqw,86px);aspect-ratio:1;border-radius:50%;
-  border:2px solid rgba(255,255,255,.45);background:rgba(10,30,20,.4);color:var(--ink);
+  pointer-events:auto;width:clamp(46px,9cqw,74px);aspect-ratio:1;border-radius:50%;
+  border:2px solid rgba(255,255,255,.35);background:rgba(10,30,20,.22);color:var(--ink);
   font-family:var(--display);font-size:clamp(14px,3cqw,26px);touch-action:none;
 }
 .pad button.on{background:rgba(255,211,92,.45)}
@@ -135,6 +135,11 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
   .pad.live{display:flex} .keys{display:none}
   body{padding-block:max(6px, env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-bottom, 0px))}
   .stage{width:min(100%, calc((100dvh - 12px) * 400 / 224))}
+}
+/* Sideways phone: fill the whole screen, edge to edge */
+@media (pointer:coarse) and (orientation:landscape){
+  body{padding:0;gap:0}
+  .stage{width:100vw;height:100dvh;aspect-ratio:auto;max-width:none;border-radius:0;box-shadow:none}
 }
 /* Small screens (phones): compact menus so the main button stays visible */
 @container (max-width: 640px){
@@ -267,7 +272,7 @@ const CONFIG = {
 };
 
 /* ============ Setup ============ */
-const W = 400, H = 224, T = 16, ROWS = 14;
+let W = 400; const H = 224, T = 16, ROWS = 14;
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
@@ -538,8 +543,8 @@ const key = { left:0, right:0, jump:0, fire:0 }, pressed = {};
 function loadLevel(i, maker) {
   lvIndex = i; lv = (maker || LEVELS[i])(); tiles = makeTiles(THEMES[lv.theme]);
   seeds = []; balls = []; parts = []; pops = []; flowers = [];
-  P = { x:2 * T, y:12 * T - 15, w:10, h:15, vx:0, vy:0, face:1, onGround:false, coyote:0, buffer:0, hp:3, power:false, invuln:0, cool:0, anim:0 };
-  lv.spawn = 2;
+  P = { x:6 * T, y:12 * T - 15, w:10, h:15, vx:0, vy:0, face:1, onGround:false, coyote:0, buffer:0, hp:3, power:false, invuln:0, cool:0, anim:0 };
+  lv.spawn = 6;
   if (boost && !lv.relax) { P.power = true; boost = false; }
   cam = 0;
   $('bossBar').hidden = true;
@@ -1499,6 +1504,18 @@ $('tripBtn').onclick = startTrip;
 $('againBtn').onclick = () => { state = 'title'; loadLevel(0); show('scrTitle'); $('startBtn').focus(); };
 $('muteBtn').onclick = () => { audioInit(); setMuted(!muted); };
 setMuted(muted);
+
+/* ============ Fit the view to the screen ============ */
+// The world is always 224px tall; on wide screens (sideways phones) the view gets wider instead of letterboxing.
+function fitView() {
+  const r = $('stage').getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const nw = clamp(Math.round(H * r.width / r.height), 400, 560);
+  if (nw !== W) { W = nw; cv.width = W; ctx.imageSmoothingEnabled = false; }
+}
+addEventListener('resize', fitView);
+addEventListener('orientationchange', () => setTimeout(fitView, 200));
+fitView();
 
 /* ============ Loop ============ */
 loadLevel(0);
