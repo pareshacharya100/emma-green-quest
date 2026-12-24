@@ -146,7 +146,7 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
       <span class="chip" id="trainChip" hidden><span class="lbl" id="trainLbl">Departs in</span><b id="trainN">0:20</b></span>
     </div>
     <div class="hud-l">
-      <span class="temp" title="Global warming. Keep it under +2.0°C; the white line is the 1.5°C Paris target."><span class="lbl">Warming</span><span class="bar"><i id="tempFill"></i><s></s></span><b id="tempN">+1.20°C</b></span>
+      <span class="temp" id="tempChip" title="Global warming. Keep it under +2.0°C; the white line is the 1.5°C Paris target."><span class="lbl">Warming</span><span class="bar"><i id="tempFill"></i><s></s></span><b id="tempN">+1.20°C</b></span>
       <button class="icon-btn" id="muteBtn" aria-label="Mute sound">Sound on</button>
     </div>
   </div>
@@ -180,13 +180,13 @@ kbd{font-family:var(--display);background:var(--panel);border-radius:4px;padding
     <span class="eyebrow">Not this time</span>
     <h2 id="overTitle">Out of hearts</h2>
     <p id="overText"></p>
-    <div class="row"><button class="btn" id="retryBtn">Try again</button></div>
+    <div class="row"><button class="btn" id="tripBtn" hidden>Take a trip to France</button><button class="btn" id="retryBtn">Try again</button></div>
   </div>
 
   <div class="screen" id="scrClear" hidden>
     <span class="eyebrow" id="clearNum">Level 1 cleared</span>
     <h2 id="clearTitle">The garden is breathing again</h2>
-    <div class="stats">
+    <div class="stats" id="cStats">
       <div><span class="lbl">Veggies</span><b id="cVeg">0</b></div>
       <div><span class="lbl">Flowers</span><b id="cFlo">0</b></div>
       <div><span class="lbl">Warming</span><b id="cTemp">+1.2°C</b></div>
@@ -293,6 +293,12 @@ const VEG = [
   { name:'Eggplant', pts:200, w:10, img:sprite(["....gg..","...ggg..","..uuug..",".uuuuu..","uuuuuu..","uuuwuu..","uuuuu...",".uuu...."],{g:'#4fbf4a',u:'#7a3e9d',w:'#b68ad1'}) },
   { name:'Pumpkin', pts:500, w:3, img:sprite(["...gg...","..oOOo..",".oOooOo.","oOowooOo","oOooooOo","oOooooOo",".oOooOo.","..oooo.."],{g:'#4f8f3a',o:'#ff9a2e',O:'#d96f14',w:'#ffd9a0'}) },
 ];
+const PASTRY = [
+  { name:'Croissant', pts:100, img:sprite(["........","..cccc..",".cCccCc.","cCcCCcCc","cc.cc.cc","c......c","........","........"],{c:'#e8a94f',C:'#b8741f'}) },
+  { name:'Baguette', pts:100, img:sprite(["......bb",".....bBb","....bBb.","...bBb..","..bBb...",".bBb....","bBb.....","bb......"],{b:'#e6b366',B:'#b5792e'}) },
+  { name:'Macaron', pts:150, img:sprite(["........","..pppp..",".pppppp.","wwwwwwww","pppppppp",".pppppp.","........","........"],{p:'#f4a6c0',w:'#fff3e0'}) },
+  { name:'Cheese', pts:200, img:sprite(["......y.","....yyy.","..yyyyy.","yyyyoyy.","yyyyyyy.","yoyyyyy.","yyyyyyy.","........"],{y:'#f7d36b',o:'#d9a83a'}) },
+];
 function pickVeg(r) { let n = r * 100; for (let i = 0; i < VEG.length; i++) { n -= VEG[i].w; if (n < 0) return i; } return 0; }
 const DOG_PAL = { a:'#c8955a', w:'#f5ead8', k:'#2a1b14', e:'#7a4a2a', p:'#ef8f98', t:'#c8955a' };
 const DOG_A = sprite(["........e...",".......eaaa.","t......aakak","t.aaaaaaaaa.",".taawwwaaap.","..aawwwaaa..","..aaaaaaaa..","..a.a..a.a..","..k.k..k.k.."], DOG_PAL);
@@ -338,16 +344,19 @@ function sfx(k) {
 // An original pentatonic loop in C, four bars of eighth notes.
 const MEL = [76,79,81,79, 76,74,72,74, 76,0,79,0, 81,84,81,79, 76,79,81,84, 86,84,81,79, 76,74,76,79, 72,0,0,0];
 const BASS = [48,45,41,43];
+const MEL_FR = [65,69,72,69, 74,72,69,65, 67,70,74,70, 72,0,0,0, 65,69,72,77, 76,74,72,69, 70,69,67,65, 64,65,0,0];
+const BASS_FR = [41,46,48,41];
 function startMusic() {
   if (!AC || musicTimer) return;
   nextNote = AC.currentTime + .05; step = 0;
   musicTimer = setInterval(() => {
-    const spb = (lvIndex === LEVELS.length - 1 ? 0.2 : 0.23);
+    const fr = lv && lv.relax;
+    const spb = fr ? 0.3 : (lvIndex === LEVELS.length - 1 ? 0.2 : 0.23);
     while (nextNote < AC.currentTime + .15) {
       const when = nextNote - AC.currentTime;
-      const m = MEL[step % 32];
-      if (m) tone(mf(m), spb * .9, 'triangle', .045, 0, when);
-      if (step % 4 === 0) tone(mf(BASS[Math.floor(step / 8) % 4]), spb * 1.8, 'square', .025, 0, when);
+      const m = (fr ? MEL_FR : MEL)[step % 32];
+      if (m) tone(mf(m), spb * .9, fr ? 'sawtooth' : 'triangle', fr ? .025 : .045, 0, when);
+      if (step % 4 === 0) tone(mf((fr ? BASS_FR : BASS)[Math.floor(step / 8) % 4]), spb * 1.8, fr ? 'triangle' : 'square', fr ? .05 : .025, 0, when);
       nextNote += spb; step++;
     }
   }, 50);
@@ -366,6 +375,7 @@ const THEMES = [
   { kind:'city',   sky:['#c29a74','#ecd6a8'], sun:'#ffcf7a', grass:'#8f9a46', grassL:'#b2b85d', dirt:'#6e5540', dirtD:'#54402f', stone:'#8f877d', stoneD:'#655d55', b1:'#a08a78', b2:'#6f625a', cloud:'#d9c3a3' },
   { kind:'hq',     sky:['#463f4d','#8b6e64'], sun:'#e88a5a', grass:'#6a725c', grassL:'#8a917a', dirt:'#4f4846', dirtD:'#3a3433', stone:'#7d7783', stoneD:'#57525e', b1:'#5a5260', b2:'#3a3541', cloud:'#7d6f76' },
   { kind:'rail', sky:['#8fd0f2','#e4f5dc'], sun:'#fff3a8', grass:'#e0c94a', grassL:'#f3e48a', dirt:'#a39d92', dirtD:'#8a847a', stone:'#9c8f80', stoneD:'#76695c', hill1:'#a6dc9c', hill2:'#7cc47a', cloud:'#ffffff' },
+  { kind:'france', sky:['#9fd3f5','#fde7d0'], sun:'#ffe7a3', grass:'#7cc45a', grassL:'#a6e07a', dirt:'#8a5a3a', dirtD:'#6e4529', stone:'#e8dcc0', stoneD:'#c4b493', hill1:'#b9a3e0', hill2:'#9b7fd0', cloud:'#ffffff' },
 ];
 function makeTiles(th) {
   const mk = fn => { const c = document.createElement('canvas'); c.width = c.height = T; const g = c.getContext('2d'); fn(g); return c; };
@@ -387,7 +397,7 @@ function makeTiles(th) {
 
 /* ============ Levels ============ */
 function build(meta, fn) {
-  const lv = { ...meta, g:[], items:{}, bumps:{}, vegs:[], foes:[], pick:[], hz:[], cps:[], goal:null, dog:null, cars:[], boarded:false, depart:20, travel:0, speed:0, arenaX:0, temp:1.2, clean:0, flowers:0, vegGot:0, trees:[] };
+  const lv = { ...meta, g:[], items:{}, bumps:{}, vegs:[], foes:[], pick:[], hz:[], cps:[], goal:null, dog:null, treats:0, cars:[], boarded:false, depart:20, travel:0, speed:0, arenaX:0, temp:1.2, clean:0, flowers:0, vegGot:0, trees:[] };
   for (let y = 0; y < ROWS; y++) lv.g.push(new Uint8Array(meta.w));
   const B = {
     gnd(a, b) { for (let x = a; x <= b; x++) for (let y = 12; y < ROWS; y++) lv.g[y][x] = 1; },
@@ -402,6 +412,7 @@ function build(meta, fn) {
     cp(x) { lv.cps.push({ x, hit:false }); },
     goal(x, hidden) { lv.goal = { x:x * T, y:12 * T - 44, w:32, h:44, hidden:!!hidden }; },
     arena(x) { lv.arenaX = x; },
+    treat(x, y, n = 1) { for (let i = 0; i < n; i++) lv.vegs.push({ x:(x + i) * T + 4, y:y * T + 4, w:8, h:8, type:Math.floor(hash(x * 5 + i * 11 + y) * PASTRY.length), got:false, pastry:true }); },
     car(a, b, loco) { for (let x = a; x <= b; x++) for (let y = 9; y < 12; y++) lv.g[y][x] = 6; lv.cars.push({ a, b, loco:!!loco }); },
     dog(x) { lv.dog = { x:x * T + 3, y:12 * T - 9, w:10, h:9, vx:0, vy:0, st:'caged', face:-1, t:0, cx:x * T - 2 }; },
   };
@@ -476,17 +487,29 @@ const LEVELS = [
   }),
 ];
 
+const FRANCE = () => build({ name:'A Day in France', tag:'Emma took the train to Paris for a day off. No polluters, no warming. Just pastries, the Eiffel Tower and lavender fields.', w:110, theme:4, rate:0, relax:true }, B => {
+  B.gnd(0,109);
+  B.treat(5,11,3); B.stone(16,9,4); B.treat(16,8,4); B.treat(23,11,4);
+  B.stone(30,8,3); B.treat(30,7,3); B.stone(35,6,3); B.treat(35,5,3);
+  B.crate(41,8,'treat'); B.crate(43,8,'treat'); B.crate(45,8,'treat');
+  B.treat(50,11,5); B.leaf(58,9,3); B.treat(58,8,3); B.leaf(63,7,3); B.treat(63,6,3); B.leaf(68,9,3); B.treat(68,8,3);
+  B.treat(75,11,6); B.stone(84,9,2); B.treat(84,8,2); B.treat(90,11,4);
+  B.goal(100);
+});
+
 /* ============ State ============ */
 let state = 'title', lvIndex = 0, lv = null, tiles = null, P = null;
 let seeds = [], balls = [], parts = [], pops = [], flowers = [];
+let fails = {}, boost = false;
 let cam = 0, camBG = 0, t = 0, score = 0, levelStartScore = 0, totalVeg = 0, totalFlo = 0, introTimer = 0;
 const key = { left:0, right:0, jump:0, fire:0 }, pressed = {};
 
-function loadLevel(i) {
-  lvIndex = i; lv = LEVELS[i](); tiles = makeTiles(THEMES[lv.theme]);
+function loadLevel(i, maker) {
+  lvIndex = i; lv = (maker || LEVELS[i])(); tiles = makeTiles(THEMES[lv.theme]);
   seeds = []; balls = []; parts = []; pops = []; flowers = [];
   P = { x:2 * T, y:12 * T - 15, w:10, h:15, vx:0, vy:0, face:1, onGround:false, coyote:0, buffer:0, hp:3, power:false, invuln:0, cool:0, anim:0 };
   lv.spawn = 2;
+  if (boost && !lv.relax) { P.power = true; boost = false; }
   cam = 0;
   $('bossBar').hidden = true;
 }
@@ -543,6 +566,12 @@ function collectVeg(type, x, y) {
   sfx('veg'); popup(x, y, '+' + v.pts);
   addParts(x, y, 6, ['#ffe680', '#9fe36a'], 1.2);
 }
+function collectTreat(type, x, y) {
+  const v = PASTRY[type];
+  score += v.pts; lv.treats++;
+  sfx('veg'); popup(x, y, v.name + ' +' + v.pts);
+  addParts(x, y, 6, ['#ffe680', '#f4a6c0'], 1.2);
+}
 function plantFlower(x, y) {
   const gy = groundBelow(x, y);
   if (gy === null) return;
@@ -587,6 +616,10 @@ function bump(tx, ty) {
       const type = pickVeg(Math.random());
       pops.push({ x:tx * T + 4, y:ty * T - 10, img:VEG[type].img, vy:-3, life:28 });
       collectVeg(type, tx * T + 8, ty * T - 14);
+    } else if (it === 'treat') {
+      const type = Math.floor(Math.random() * PASTRY.length);
+      pops.push({ x:tx * T + 4, y:ty * T - 10, img:PASTRY[type].img, vy:-3, life:28 });
+      collectTreat(type, tx * T + 8, ty * T - 14);
     } else {
       lv.pick.push({ k:it, x:tx * T + 3, y:ty * T, ty:ty * T - 12, w:10, h:10, rising:true });
       tone(mf(72), .1, 'triangle', .12); tone(mf(79), .14, 'triangle', .12, 0, .07);
@@ -810,7 +843,7 @@ function updateBalls() {
   balls = balls.filter(b => !b.dead && b.y < ROWS * T + 20);
 }
 function updateItems() {
-  for (const v of lv.vegs) if (!v.got && overlap(P, v)) { v.got = true; collectVeg(v.type, v.x + 4, v.y); }
+  for (const v of lv.vegs) if (!v.got && overlap(P, v)) { v.got = true; (v.pastry ? collectTreat : collectVeg)(v.type, v.x + 4, v.y); }
   for (const pk of lv.pick) {
     if (pk.rising) { pk.y -= 0.8; if (pk.y <= pk.ty) { pk.y = pk.ty; pk.rising = false; } continue; }
     if (!pk.got && overlap(P, pk)) {
@@ -835,10 +868,10 @@ function startGame() {
   score = 0; totalVeg = 0; totalFlo = 0;
   beginLevel(0);
 }
-function beginLevel(i) {
-  loadLevel(i);
+function beginLevel(i, maker) {
+  loadLevel(i, maker);
   levelStartScore = score;
-  $('introNum').textContent = `Level ${i + 1} of ${LEVELS.length}`;
+  $('introNum').textContent = lv.relax ? 'Bonus trip' : `Level ${i + 1} of ${LEVELS.length}`;
   $('introName').textContent = lv.name;
   $('introTag').textContent = lv.tag;
   state = 'intro'; introTimer = 130; show('scrIntro'); setPad(false);
@@ -846,20 +879,38 @@ function beginLevel(i) {
 function gameOver(reason) {
   if (state !== 'play') return;
   state = 'over'; sfx('lose'); setPad(false);
+  fails[lvIndex] = (fails[lvIndex] || 0) + 1;
+  const offer = fails[lvIndex] >= 5;
   $('overTitle').textContent = reason === 'heat' ? 'The planet hit +2.0°C' : reason === 'train' ? 'Missed the train' : 'Out of hearts';
   $('overText').textContent = reason === 'heat'
     ? 'Warming rises while you play. Grab veggies and turn polluters into flowers to cool things down.'
     : reason === 'train' ? 'The 9:15 waits for no one. Jump onto a carriage roof before the clock hits zero.'
     : 'The planet still needs you. Stomp from above, and watch out for oil spills.';
-  setTimeout(() => { show('scrOver'); $('retryBtn').focus(); }, 500);
+  if (offer) $('overText').textContent = `That's ${fails[lvIndex]} tries on this level. Everyone needs a break. How about a day trip to France? Emma comes back with full hearts and seed bombs.`;
+  $('tripBtn').hidden = !offer;
+  $('retryBtn').textContent = offer ? 'Keep trying' : 'Try again';
+  $('retryBtn').classList.toggle('ghost', offer);
+  setTimeout(() => { show('scrOver'); $(offer ? 'tripBtn' : 'retryBtn').focus(); }, 500);
 }
 function levelClear() {
   if (state !== 'play') return;
   state = 'clear'; setPad(false);
-  const bonus = Math.max(0, Math.round((2.0 - lv.temp) * 1000 / 10) * 10);
+  const bonus = lv.relax ? 0 : Math.max(0, Math.round((2.0 - lv.temp) * 1000 / 10) * 10);
   score += bonus;
   sfx('clear');
   addParts(lv.goal.x + 16, lv.goal.y + 10, 30, ['#ff8fb8', '#ffd35c', '#9fe36a', '#8fd3ff'], 2.5, 2);
+  if (lv.relax) {
+    $('clearNum').textContent = 'Trip over';
+    $('clearTitle').textContent = 'Refreshed and ready';
+    $('cStats').hidden = true;
+    $('cTrip').hidden = false;
+    $('cTrip').textContent = `Emma ate ${lv.treats} French treats, saw the Eiffel Tower and walked through the lavender. Now back to ${LEVELS[lvIndex]().name} with full hearts and seed bombs.`;
+    $('nextBtn').textContent = 'Back to it';
+    setTimeout(() => { show('scrClear'); $('nextBtn').focus(); }, 900);
+    return;
+  }
+  $('cStats').hidden = false;
+  $('nextBtn').textContent = 'Next level';
   if (lvIndex === LEVELS.length - 1) { setTimeout(showWin, 1100); return; }
   $('clearNum').textContent = `Level ${lvIndex + 1} cleared`;
   $('clearTitle').textContent = ['The garden is breathing again', 'Train caught. Traffic beaten.', 'The Baron is a tree now'][lvIndex] || 'Cleared';
@@ -888,10 +939,15 @@ function togglePause() {
 function onEnter() {
   if (state === 'title') startGame();
   else if (state === 'over' && !$('scrOver').hidden) retry();
-  else if (state === 'clear' && !$('scrClear').hidden) beginLevel(lvIndex + 1);
+  else if (state === 'clear' && !$('scrClear').hidden) nextLevel();
   else if (state === 'pause') togglePause();
 }
 function retry() { score = levelStartScore; beginLevel(lvIndex); }
+function startTrip() { score = levelStartScore; beginLevel(lvIndex, FRANCE); }
+function nextLevel() {
+  if (lv.relax) { fails[lvIndex] = 0; boost = true; beginLevel(lvIndex); }
+  else beginLevel(lvIndex + 1);
+}
 
 /* ============ Main update ============ */
 function update() {
@@ -996,6 +1052,55 @@ function drawRailway() {
   const so = camBG % 12; ctx.fillStyle = '#5a4632'; for (let x = -so; x < W; x += 12) ctx.fillRect(x, 199, 7, 3);
   ctx.fillStyle = '#b8bcc4'; ctx.fillRect(0, 197, W, 2);
 }
+function eiffel(x, base) {
+  ctx.fillStyle = '#8a7866';
+  ctx.beginPath(); ctx.moveTo(x - 22, base); ctx.lineTo(x - 7, base - 40); ctx.lineTo(x + 7, base - 40); ctx.lineTo(x + 22, base);
+  ctx.lineTo(x + 14, base); ctx.quadraticCurveTo(x, base - 24, x - 14, base); ctx.closePath(); ctx.fill();
+  ctx.fillRect(x - 10, base - 43, 20, 3);
+  ctx.beginPath(); ctx.moveTo(x - 7, base - 43); ctx.lineTo(x - 3, base - 76); ctx.lineTo(x + 3, base - 76); ctx.lineTo(x + 7, base - 43); ctx.fill();
+  ctx.fillRect(x - 5, base - 78, 10, 2);
+  ctx.beginPath(); ctx.moveTo(x - 3, base - 78); ctx.lineTo(x, base - 102); ctx.lineTo(x + 3, base - 78); ctx.fill();
+  ctx.fillRect(x - 0.5, base - 108, 1, 6);
+}
+function parisRow(par, seed) {
+  const sp = 46, off = camBG * par, i0 = Math.floor(off / sp) - 1;
+  for (let i = i0; i < i0 + Math.ceil(W / sp) + 3; i++) {
+    const h = 46 + hash(i + seed) * 34, sx = i * sp - off, top = 12 * T - h;
+    ctx.fillStyle = '#efe3c8'; ctx.fillRect(sx, top, sp - 2, h);
+    ctx.fillStyle = '#7d8ea3'; ctx.beginPath(); ctx.moveTo(sx - 2, top); ctx.lineTo(sx + 4, top - 10); ctx.lineTo(sx + sp - 6, top - 10); ctx.lineTo(sx + sp, top); ctx.fill();
+    ctx.fillStyle = '#c9b48f'; ctx.fillRect(sx + 8, top - 15, 4, 6); ctx.fillRect(sx + sp - 14, top - 14, 4, 5);
+    ctx.fillStyle = '#9fb3c8'; for (let wy = top + 5; wy < 12 * T - 6; wy += 9) for (let wx = sx + 4; wx < sx + sp - 8; wx += 8) ctx.fillRect(wx, wy, 4, 5);
+    ctx.fillStyle = '#4a4f5a'; for (let wy = top + 10; wy < 12 * T - 6; wy += 9) ctx.fillRect(sx + 2, wy, sp - 6, 1);
+  }
+}
+function lavenderRows() {
+  for (let k = 0; k < 4; k++) {
+    const y = 170 + k * 6, off = (camBG * (0.36 + k * 0.05)) % 6;
+    ctx.fillStyle = k % 2 ? '#7a5bb5' : '#8f6fcb';
+    for (let x = -off; x < W; x += 6) ctx.fillRect(x, y, 4, 3);
+  }
+}
+function drawFranceDecor() {
+  ctx.font = '600 7px "Pixelify Sans", monospace'; ctx.textAlign = 'center';
+  const g = 12 * T, x = 8 * T;
+  ctx.fillStyle = '#2f4f7a'; ctx.fillRect(x, g - 46, 60, 46);
+  ctx.fillStyle = '#ffe2a8'; ctx.fillRect(x + 5, g - 28, 30, 22);
+  ctx.fillStyle = '#c98a3a'; ctx.fillRect(x + 9, g - 12, 10, 3); ctx.fillRect(x + 22, g - 14, 8, 5);
+  ctx.fillStyle = '#1e2f4a'; ctx.fillRect(x + 41, g - 30, 14, 30);
+  ctx.fillStyle = '#fbf3e0'; ctx.fillText('BOULANGERIE', x + 30, g - 38);
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#fbf3e0' : '#d8434a'; ctx.fillRect(x + i * 10, g - 34, 10, 4); }
+  const cx = x + 72;
+  ctx.fillStyle = '#3a3a40'; ctx.fillRect(cx, g - 10, 1, 10); ctx.fillRect(cx - 6, g - 11, 13, 2);
+  ctx.fillRect(cx - 12, g - 8, 1, 8); ctx.fillRect(cx - 12, g - 8, 4, 1); ctx.fillRect(cx + 12, g - 8, 1, 8); ctx.fillRect(cx + 9, g - 8, 4, 1);
+  ctx.fillStyle = '#fbf3e0'; ctx.fillRect(cx - 2, g - 14, 3, 3);
+  for (let lx = 26; lx < 108; lx += 20) {
+    const px = lx * T; ctx.fillStyle = '#2a2a30'; ctx.fillRect(px, g - 40, 2, 40); ctx.fillRect(px - 3, g - 42, 8, 3);
+    ctx.fillStyle = 'rgba(255,220,140,.9)'; ctx.fillRect(px - 2, g - 46, 6, 4);
+  }
+  ctx.fillStyle = '#5a6270'; ctx.fillRect(54 * T + 6, g - 30, 2, 30);
+  ctx.fillStyle = '#7a5bb5'; ctx.fillRect(54 * T - 14, g - 40, 42, 11);
+  ctx.fillStyle = '#fbf3e0'; ctx.fillText('PROVENCE', 54 * T + 7, g - 32);
+}
 function drawBG() {
   camBG = cam + lv.travel;
   const th = THEMES[lv.theme], c = lv.clean;
@@ -1010,6 +1115,11 @@ function drawBG() {
   for (let i = i0; i < i0 + 5; i++) { const x = i * sp - cOff, y = 22 + hash(i) * 40; circ(x, y, 9); circ(x + 11, y - 4, 11); circ(x + 23, y, 9); ctx.fillRect(x, y, 23, 9); }
   if (th.kind === 'garden') {
     hills(0.18, 150, 14, th.hill1); turbines(0.3, 168, 12); hills(0.32, 168, 12, th.hill2, 900);
+  } else if (th.kind === 'france') {
+    const fade = clamp((cam - 42 * T) / (14 * T), 0, 1);
+    eiffel(300 - camBG * 0.08, 176);
+    if (fade < 1) { ctx.globalAlpha = 1 - fade; parisRow(0.25, 3); ctx.globalAlpha = 1; }
+    if (fade > 0) { ctx.globalAlpha = fade; hills(0.2, 152, 12, th.hill1); hills(0.32, 168, 9, th.hill2, 900); lavenderRows(); ctx.globalAlpha = 1; }
   } else if (th.kind === 'rail') {
     hills(0.15, 140, 14, th.hill1); turbines(0.25, 158, 12); hills(0.3, 165, 10, th.hill2, 900);
     drawHighway(); drawRailway();
@@ -1261,11 +1371,12 @@ function render() {
   lv.trees.forEach(drawTree);
   drawTiles();
   if (lv.train) { drawTrainExtras(); drawStations(); }
+  if (lv.relax) drawFranceDecor();
   lv.hz.forEach(drawOil);
   lv.cps.forEach(drawCheckpoint);
   if (lv.goal) drawGoal(lv.goal);
   flowers.forEach(drawFlower);
-  for (const v of lv.vegs) if (!v.got) ctx.drawImage(VEG[v.type].img, v.x, Math.round(v.y + Math.sin(t * 0.08 + v.x) * 1.5));
+  for (const v of lv.vegs) if (!v.got) ctx.drawImage((v.pastry ? PASTRY : VEG)[v.type].img, v.x, Math.round(v.y + Math.sin(t * 0.08 + v.x) * 1.5));
   for (const pk of lv.pick) if (!pk.got) ctx.drawImage(pk.k === 'seed' ? SUNF : HEART, pk.x, Math.round(pk.y + (pk.rising ? 0 : Math.sin(t * 0.1) * 1.5)));
   for (const e of lv.foes) {
     if (e.dead || (e.x > cam + W + 40) || (e.x + e.w < cam - 40)) continue;
@@ -1304,6 +1415,7 @@ $('dedication').textContent = 'A little adventure made with love for ' + CONFIG.
 let hudCache = '';
 function updateHud() {
   if (!P || !lv) return;
+  $('tempChip').hidden = !!lv.relax;
   const tr = lv.train ? (lv.boarded ? 'b' + tripKm() : 'd' + Math.ceil(lv.depart)) : '';
   const s = [P.hp, totalVeg, score, lv.temp.toFixed(2), tr].join('|');
   if (s === hudCache) return; hudCache = s;
@@ -1345,7 +1457,8 @@ document.querySelectorAll('.pad button').forEach(b => {
 $('startBtn').onclick = startGame;
 $('resumeBtn').onclick = togglePause;
 $('retryBtn').onclick = retry;
-$('nextBtn').onclick = () => beginLevel(lvIndex + 1);
+$('nextBtn').onclick = nextLevel;
+$('tripBtn').onclick = startTrip;
 $('againBtn').onclick = () => { state = 'title'; loadLevel(0); show('scrTitle'); $('startBtn').focus(); };
 $('muteBtn').onclick = () => { audioInit(); setMuted(!muted); };
 setMuted(muted);

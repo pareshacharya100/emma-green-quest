@@ -34,6 +34,10 @@ Emma runs through four levels collecting veggies, turning polluters and killer r
 3. **Smog City**: oil spills, killer robots, and the Carbon Baron at the end.
 4. **The Data Center**: drones, robots, and OMNI, the runaway AI. There's a pup in a cage.
 
+### Bonus trip: A Day in France
+
+If Emma loses the same level 5 times, the game offers her a break: a day trip to France. It's a calm level with no enemies and no warming meter, walking from the Paris rooftops and the Eiffel Tower into the Provence lavender fields, collecting croissants, baguettes, macarons and cheese to gentle accordion-style music. Afterwards she goes back to the level she was stuck on with full hearts and seed bombs ready.
+
 The warming meter rises while you play. Veggies and defeated polluters cool it down. If it reaches +2.0°C the level is lost.
 
 ## How it's built
