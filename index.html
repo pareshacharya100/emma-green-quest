@@ -345,13 +345,22 @@ const FLOWER_ICON = sprite(["..ppp..",".ppypp.","..ppp..","...g...",".g.g...",".
 
 /* ============ Audio (all original, synthesised) ============ */
 let AC = null, master = null, muted = store.get('gh-muted') === '1', musicTimer = null, nextNote = 0, step = 0;
+const VOLUME = matchMedia('(pointer:coarse)').matches ? 1.6 : 0.5; // phone speakers need a stronger signal
 function audioInit() {
-  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
-  try {
-    AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(AC.destination);
-  } catch (e) { AC = null; }
+  if (!AC) {
+    // iPhone: count as media playback, so the silent switch doesn't mute the game (iOS 16.4+)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      const limiter = AC.createDynamicsCompressor(); limiter.connect(AC.destination);
+      master = AC.createGain(); master.gain.value = muted ? 0 : VOLUME; master.connect(limiter);
+    } catch (e) { AC = null; return; }
+  }
+  // 'suspended' before the first tap, 'interrupted' on iPhone after a call or screen lock
+  if (AC.state !== 'running') AC.resume().catch(() => {});
 }
+// Phones only unlock sound when a tap ends, so retry on every completed tap
+['touchend', 'pointerup', 'click'].forEach(ev => document.addEventListener(ev, audioInit, { capture:true, passive:true }));
 function tone(freq, dur, type = 'square', vol = 0.12, slide = 0, when = 0) {
   if (!AC) return;
   const t0 = AC.currentTime + when;
@@ -400,7 +409,7 @@ function startMusic() {
 function stopMusic() { clearInterval(musicTimer); musicTimer = null; }
 function setMuted(v) {
   muted = v; store.set('gh-muted', v ? '1' : '0');
-  if (master) master.gain.value = v ? 0 : 0.5;
+  if (master) master.gain.value = v ? 0 : VOLUME;
   $('muteBtn').textContent = v ? 'Sound off' : 'Sound on';
   $('muteBtn').setAttribute('aria-label', v ? 'Unmute sound' : 'Mute sound');
 }
